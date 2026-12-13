@@ -6,30 +6,149 @@ function App() {
     const [runs, setRuns] = useState([]);
     const [users, setUsers] = useState([]);
     const [rsvps, setRsvps] = useState([]);
+    const [openSection, setOpenSection] = useState(null);
+
+    const [runForm, setRunForm] = useState({
+        title: "",
+        courtName: "",
+        gameDate: "",
+        gameTime: "",
+        skillLevel: "Intermediate",
+        maxPlayers: 10,
+    });
+
+    const [userForm, setUserForm] = useState({
+        name: "",
+        email: "",
+        skillLevel: "Intermediate",
+    });
+
+    const [rsvpForm, setRsvpForm] = useState({
+        userId: "",
+        runId: "",
+        status: "going",
+    });
+
+    async function loadData() {
+        const [runsRes, usersRes, rsvpsRes] = await Promise.all([
+            fetch("/api/runs"),
+            fetch("/api/users"),
+            fetch("/api/rsvps"),
+        ]);
+        setRuns(await runsRes.json());
+        setUsers(await usersRes.json());
+        setRsvps(await rsvpsRes.json());
+    }
 
     useEffect(() => {
-        async function loadData() {
-            const [runsRes, usersRes, rsvpsRes] = await Promise.all([
-                fetch("/api/runs"),
-                fetch("/api/users"),
-                fetch("/api/rsvps"),
-            ]);
-            setRuns(await runsRes.json());
-            setUsers(await usersRes.json());
-            setRsvps(await rsvpsRes.json());
-        }
         loadData();
     }, []);
+
+    function toggleSection(section) {
+        setOpenSection(prev => (prev === section ? null : section));
+    }
+
+    async function handleAddRun(e) {
+        e.preventDefault();
+        await fetch("/api/runs", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(runForm),
+        });
+        setRunForm({
+            title: "",
+            courtName: "",
+            gameDate: "",
+            gameTime: "",
+            skillLevel: "Intermediate",
+            maxPlayers: 10,
+        });
+        setOpenSection(null);
+        loadData();
+    }
+
+    async function handleAddUser(e) {
+        e.preventDefault();
+        await fetch("/api/users", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(userForm),
+        });
+        setUserForm({ name: "", email: "", skillLevel: "Intermediate" });
+        setOpenSection(null);
+        loadData();
+    }
+
+    async function handleAddRsvp(e) {
+        e.preventDefault();
+        await fetch("/api/rsvps", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(rsvpForm),
+        });
+        setRsvpForm({ userId: "", runId: "", status: "going" });
+        setOpenSection(null);
+        loadData();
+    }
 
     return (
         <div>
             <header>
                 <h1>Open Runs Finder</h1>
-                <p>Find a pickup basketball game near you.</p>
+                <p>Find a pickup basketball game near you. Click any section title below to add an entry.</p>
             </header>
 
             <main>
-                <h2>Available Runs</h2>
+                <h2 onClick={() => toggleSection("runs")} style={{ cursor: "pointer" }}>
+                    Available Runs {openSection === "runs" ? "▲" : "＋"}
+                </h2>
+
+                {openSection === "runs" && (
+                    <form onSubmit={handleAddRun} className="usersTable0" style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+                        <input
+                            placeholder="Title (e.g. Evening 5v5)"
+                            value={runForm.title}
+                            onChange={e => setRunForm({ ...runForm, title: e.target.value })}
+                            required
+                        />
+                        <input
+                            placeholder="Court Name"
+                            value={runForm.courtName}
+                            onChange={e => setRunForm({ ...runForm, courtName: e.target.value })}
+                            required
+                        />
+                        <input
+                            type="date"
+                            value={runForm.gameDate}
+                            onChange={e => setRunForm({ ...runForm, gameDate: e.target.value })}
+                            required
+                        />
+                        <input
+                            placeholder="Time (e.g. 6:00 PM)"
+                            value={runForm.gameTime}
+                            onChange={e => setRunForm({ ...runForm, gameTime: e.target.value })}
+                            required
+                        />
+                        <select
+                            value={runForm.skillLevel}
+                            onChange={e => setRunForm({ ...runForm, skillLevel: e.target.value })}
+                        >
+                            <option value="Beginner">Beginner</option>
+                            <option value="Intermediate">Intermediate</option>
+                            <option value="Advanced">Advanced</option>
+                        </select>
+                        <input
+                            type="number"
+                            min="2"
+                            max="30"
+                            value={runForm.maxPlayers}
+                            onChange={e => setRunForm({ ...runForm, maxPlayers: e.target.value })}
+                            required
+                        />
+                        <button type="submit">Save Run</button>
+                    </form>
+                )}
+
                 <div className="usersTable0">
                     <table className="usersTable1">
                         <thead className="usersTable2">
@@ -61,7 +180,37 @@ function App() {
                     </table>
                 </div>
 
-                <h2>Players</h2>
+                <h2 onClick={() => toggleSection("users")} style={{ cursor: "pointer" }}>
+                    Players {openSection === "users" ? "▲" : "＋"}
+                </h2>
+
+                {openSection === "users" && (
+                    <form onSubmit={handleAddUser} className="usersTable0" style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+                        <input
+                            placeholder="Player Name"
+                            value={userForm.name}
+                            onChange={e => setUserForm({ ...userForm, name: e.target.value })}
+                            required
+                        />
+                        <input
+                            type="email"
+                            placeholder="Email"
+                            value={userForm.email}
+                            onChange={e => setUserForm({ ...userForm, email: e.target.value })}
+                            required
+                        />
+                        <select
+                            value={userForm.skillLevel}
+                            onChange={e => setUserForm({ ...userForm, skillLevel: e.target.value })}
+                        >
+                            <option value="Beginner">Beginner</option>
+                            <option value="Intermediate">Intermediate</option>
+                            <option value="Advanced">Advanced</option>
+                        </select>
+                        <button type="submit">Save Player</button>
+                    </form>
+                )}
+
                 <div className="usersTable0">
                     <table className="usersTable1">
                         <thead className="usersTable2">
@@ -87,7 +236,48 @@ function App() {
                     </table>
                 </div>
 
-                <h2>RSVPs</h2>
+                <h2 onClick={() => toggleSection("rsvps")} style={{ cursor: "pointer" }}>
+                    RSVPs {openSection === "rsvps" ? "▲" : "＋"}
+                </h2>
+
+                {openSection === "rsvps" && (
+                    <form onSubmit={handleAddRsvp} className="usersTable0" style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+                        <select
+                            value={rsvpForm.userId}
+                            onChange={e => setRsvpForm({ ...rsvpForm, userId: e.target.value })}
+                            required
+                        >
+                            <option value="">Select Player</option>
+                            {users.map(user => (
+                                <option key={user.id} value={user.id}>
+                                    {user.name} (ID: {user.id})
+                                </option>
+                            ))}
+                        </select>
+                        <select
+                            value={rsvpForm.runId}
+                            onChange={e => setRsvpForm({ ...rsvpForm, runId: e.target.value })}
+                            required
+                        >
+                            <option value="">Select Run</option>
+                            {runs.map(run => (
+                                <option key={run.id} value={run.id}>
+                                    {run.title} (ID: {run.id})
+                                </option>
+                            ))}
+                        </select>
+                        <select
+                            value={rsvpForm.status}
+                            onChange={e => setRsvpForm({ ...rsvpForm, status: e.target.value })}
+                        >
+                            <option value="going">going</option>
+                            <option value="maybe">maybe</option>
+                            <option value="out">out</option>
+                        </select>
+                        <button type="submit">Save RSVP</button>
+                    </form>
+                )}
+
                 <div className="usersTable0">
                     <table className="usersTable1">
                         <thead className="usersTable2">
