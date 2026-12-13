@@ -1,9 +1,7 @@
 import express from "express";
 import cors from "cors";
 import { sequelize } from "./db.js";
-import { User } from "./user.js";
-import { Run } from "./run.js";
-import { Rsvp } from "./rsvp.js";
+import { User, Run, Rsvp } from "./run.js";
 
 User.hasMany(Rsvp, { foreignKey: "userId" });
 Rsvp.belongsTo(User, { foreignKey: "userId" });
