@@ -34,3 +34,49 @@ export const Run = sequelize.define(
     timestamps: false,
   }
 );
+
+
+
+export const User = sequelize.define(
+  "User",
+  {
+    name: {
+      type: DataTypes.STRING,
+      allowNull: false,
+    },
+    email: {
+      type: DataTypes.STRING,
+      allowNull: false,
+      unique: true,
+    },
+    passwordHash: {
+      type: DataTypes.STRING,
+      allowNull: false,
+    },
+    skillLevel: {
+      type: DataTypes.STRING,
+      allowNull: true,
+    },
+  },
+  {
+    tableName: "users",
+    timestamps: false,
+  }
+);
+
+
+
+export const Rsvp = sequelize.define(
+  "Rsvp",
+  {
+    status: {
+      type: DataTypes.STRING,
+      allowNull: false,
+      defaultValue: "going",
+    },
+  },
+  {
+    tableName: "rsvps",
+    timestamps: false,
+  }
+);
