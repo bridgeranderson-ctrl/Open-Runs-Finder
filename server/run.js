@@ -12,6 +12,10 @@ export const Run = sequelize.define(
       type: DataTypes.STRING,
       allowNull: false,
     },
+    location: {
+      type: DataTypes.STRING,
+      allowNull: false,
+    },
     gameDate: {
       type: DataTypes.STRING,
       allowNull: false,
@@ -24,6 +28,10 @@ export const Run = sequelize.define(
       type: DataTypes.STRING,
       allowNull: false,
     },
+    minAge: {
+      type: DataTypes.INTEGER,
+      allowNull: true,
+    },
     maxPlayers: {
       type: DataTypes.INTEGER,
       allowNull: false,
@@ -34,8 +42,6 @@ export const Run = sequelize.define(
     timestamps: false,
   }
 );
-
-
 
 export const User = sequelize.define(
   "User",
@@ -53,7 +59,15 @@ export const User = sequelize.define(
       type: DataTypes.STRING,
       allowNull: false,
     },
+    age: {
+      type: DataTypes.INTEGER,
+      allowNull: true,
+    },
     skillLevel: {
+      type: DataTypes.STRING,
+      allowNull: true,
+    },
+    location: {
       type: DataTypes.STRING,
       allowNull: true,
     },
@@ -63,8 +77,6 @@ export const User = sequelize.define(
     timestamps: false,
   }
 );
-
-
 
 export const Rsvp = sequelize.define(
   "Rsvp",

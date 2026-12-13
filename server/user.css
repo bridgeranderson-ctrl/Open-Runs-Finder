@@ -1,0 +1,44 @@
+.usersTable0 {
+  width: 100%;
+  max-width: 900px;
+  margin: 2rem auto;
+  font-family: "Times New Roman", Times, serif;
+
+.usersTable1 {
+  width: 100%;
+  border-collapse: collapse;
+  background-color: white;
+  text-align: left;
+}
+
+.usersTable2 {
+  background-color: black;
+  color: white;
+}
+
+.usersTable3 {
+  padding: 14px 18px;
+  font-size: 0.85rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.usersTable4{
+  padding: 14px 18px;
+  font-size: 0.95rem;
+  color: black;
+}
+
+.usersTable5{
+  background-color: white;
+}
+
+
+.userBadge{
+  display: inline-block;
+  padding: 4px 10px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  background-color: white;
+  color: #0369a1;
+}

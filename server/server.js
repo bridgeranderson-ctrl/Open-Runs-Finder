@@ -1,81 +1,165 @@
 import express from "express";
 import cors from "cors";
+import path from "path";
+import { fileURLToPath } from "url";
 import { sequelize } from "./db.js";
-import { User, Run, Rsvp } from "./run.js";
+import { Run, User, Rsvp } from "./run.js";
 
-User.hasMany(Rsvp, { foreignKey: "userId" });
-Rsvp.belongsTo(User, { foreignKey: "userId" });
-
-Run.hasMany(Rsvp, { foreignKey: "runId" });
-Rsvp.belongsTo(Run, { foreignKey: "runId" });
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const clientDist = path.join(__dirname, "../client/dist");
 
 const app = express();
+const PORT = 3000;
 
 app.use(cors());
 app.use(express.json());
+app.use(express.static(clientDist));
 
-await sequelize.sync({ alter: true });
+User.hasMany(Rsvp, { foreignKey: "userId", onDelete: "CASCADE" });
+Rsvp.belongsTo(User, { foreignKey: "userId" });
+
+Run.hasMany(Rsvp, { foreignKey: "runId", onDelete: "CASCADE" });
+Rsvp.belongsTo(Run, { foreignKey: "runId" });
 
 app.get("/api/users", async (req, res) => {
-    const users = await User.findAll({
-        attributes: ["id", "name", "email", "skillLevel"],
-    });
-    res.json(users);
+    try {
+        const users = await User.findAll();
+        res.json(users);
+    } catch (error) {
+        res.status(500).json({ error: error.message });
+    }
 });
 
 app.post("/api/users", async (req, res) => {
-    const user = await User.create({
-        name: req.body.name,
-        email: req.body.email,
-        passwordHash: req.body.password || "temp123",
-        skillLevel: req.body.skillLevel,
-    });
+    try {
+        const user = await User.create({
+            name: req.body.name,
+            email: req.body.email,
+            passwordHash: "guest-player",
+            age: Number(req.body.age),
+            skillLevel: req.body.skillLevel,
+            location: req.body.location,
+        });
+        res.status(201).json(user);
+    } catch (error) {
+        res.status(400).json({ error: "Could not register player. Email may already be in use." });
+    }
+});
 
-    res.status(201).json({
-        id: user.id,
-        name: user.name,
-        email: user.email,
-        skillLevel: user.skillLevel,
-    });
+app.post("/api/login", async (req, res) => {
+    try {
+        const user = await User.findOne({ where: { email: req.body.email } });
+        if (!user) {
+            return res.status(404).json({ error: "No player found with that email. Use New Player first." });
+        }
+        res.json(user);
+    } catch (error) {
+        res.status(500).json({ error: error.message });
+    }
 });
 
 app.get("/api/runs", async (req, res) => {
-    res.json(await Run.findAll());
+    try {
+        const runs = await Run.findAll({
+            include: [{ model: Rsvp, include: [User] }],
+            order: [["gameDate", "ASC"], ["gameTime", "ASC"]],
+        });
+        res.json(runs);
+    } catch (error) {
+        res.status(500).json({ error: error.message });
+    }
 });
 
 app.post("/api/runs", async (req, res) => {
-    const run = await Run.create({
-        title: req.body.title,
-        courtName: req.body.courtName,
-        gameDate: req.body.gameDate,
-        gameTime: req.body.gameTime,
-        skillLevel: req.body.skillLevel,
-        maxPlayers: Number(req.body.maxPlayers),
-    });
+    try {
+        const run = await Run.create({
+            title: req.body.title,
+            courtName: req.body.courtName,
+            location: req.body.location,
+            gameDate: req.body.gameDate,
+            gameTime: req.body.gameTime,
+            skillLevel: req.body.skillLevel || "Intermediate",
+            minAge: req.body.minAge ? Number(req.body.minAge) : null,
+            maxPlayers: Number(req.body.maxPlayers) || 10,
+        });
+        res.status(201).json(run);
+    } catch (error) {
+        res.status(400).json({ error: error.message });
+    }
+});
 
-    res.status(201).json(run);
+app.delete("/api/runs/:id", async (req, res) => {
+    try {
+        const run = await Run.findByPk(req.params.id);
+        if (!run) {
+            return res.status(404).json({ error: "Run not found" });
+        }
+        await run.destroy();
+        res.json({ message: "Run deleted" });
+    } catch (error) {
+        res.status(500).json({ error: error.message });
+    }
 });
 
 app.get("/api/rsvps", async (req, res) => {
-    const rsvps = await Rsvp.findAll({
-        include: [
-            { model: User, attributes: ["id", "name"] },
-            { model: Run, attributes: ["id", "title"] },
-        ],
-    });
-    res.json(rsvps);
+    try {
+        const rsvps = await Rsvp.findAll({
+            include: [User, Run],
+        });
+        res.json(rsvps);
+    } catch (error) {
+        res.status(500).json({ error: error.message });
+    }
 });
 
 app.post("/api/rsvps", async (req, res) => {
-    const rsvp = await Rsvp.create({
-        userId: Number(req.body.userId),
-        runId: Number(req.body.runId),
-        status: req.body.status || "going",
+    try {
+        const existing = await Rsvp.findOne({
+            where: { userId: req.body.userId, runId: req.body.runId },
+        });
+        if (existing) {
+            return res.status(400).json({ error: "You already joined this run." });
+        }
+
+        const run = await Run.findByPk(req.body.runId);
+        const count = await Rsvp.count({ where: { runId: req.body.runId, status: "going" } });
+        if (run && count >= run.maxPlayers) {
+            return res.status(400).json({ error: "This run is already full." });
+        }
+
+        const rsvp = await Rsvp.create({
+            userId: req.body.userId,
+            runId: req.body.runId,
+            status: "going",
+        });
+        res.status(201).json(rsvp);
+    } catch (error) {
+        res.status(400).json({ error: error.message });
+    }
+});
+
+app.delete("/api/rsvps/:id", async (req, res) => {
+    try {
+        const rsvp = await Rsvp.findByPk(req.params.id);
+        if (!rsvp) {
+            return res.status(404).json({ error: "RSVP not found" });
+        }
+        await rsvp.destroy();
+        res.json({ message: "Left run" });
+    } catch (error) {
+        res.status(500).json({ error: error.message });
+    }
+});
+
+app.get("/{*splat}", (req, res) => {
+    res.sendFile(path.join(clientDist, "index.html"));
+});
+
+sequelize.sync().then(() => {
+    app.listen(PORT, () => {
+        console.log(`Open Runs Finder running at http://localhost:${PORT}`);
     });
-
-    res.status(201).json(rsvp);
 });
 
-app.listen(3000, () => {
-    console.log("Open Runs API running at http://localhost:3000");
-});
+setInterval(() => {}, 1000 * 60 * 60);

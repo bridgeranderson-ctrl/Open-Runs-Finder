@@ -1,95 +1,285 @@
 import { useEffect, useState } from "react";
-import "./App.css";
 import "./user.css";
 
+const API = "";
+
 function App() {
+    const [currentUser, setCurrentUser] = useState(null);
+    const [authMode, setAuthMode] = useState("signup");
+    const [loginEmail, setLoginEmail] = useState("");
     const [runs, setRuns] = useState([]);
-    const [users, setUsers] = useState([]);
     const [rsvps, setRsvps] = useState([]);
-    const [openSection, setOpenSection] = useState(null);
+    const [filterMode, setFilterMode] = useState("matched");
+    const [error, setError] = useState("");
+
+    const [signupForm, setSignupForm] = useState({
+        name: "",
+        email: "",
+        age: "",
+        skillLevel: "Intermediate",
+        location: "",
+    });
 
     const [runForm, setRunForm] = useState({
         title: "",
         courtName: "",
+        location: "",
         gameDate: "",
         gameTime: "",
         skillLevel: "Intermediate",
+        minAge: "",
         maxPlayers: 10,
     });
 
-    const [userForm, setUserForm] = useState({
-        name: "",
-        email: "",
-        skillLevel: "Intermediate",
-    });
-
-    const [rsvpForm, setRsvpForm] = useState({
-        userId: "",
-        runId: "",
-        status: "going",
-    });
-
-    async function loadData() {
-        const [runsRes, usersRes, rsvpsRes] = await Promise.all([
-            fetch("/api/runs"),
-            fetch("/api/users"),
-            fetch("/api/rsvps"),
-        ]);
-        setRuns(await runsRes.json());
-        setUsers(await usersRes.json());
-        setRsvps(await rsvpsRes.json());
+    async function loadRunsAndRsvps() {
+        try {
+            const [runsRes, rsvpsRes] = await Promise.all([
+                fetch(`${API}/api/runs`),
+                fetch(`${API}/api/rsvps`),
+            ]);
+            const [runsData, rsvpsData] = await Promise.all([
+                runsRes.json(),
+                rsvpsRes.json(),
+            ]);
+            setRuns(runsData);
+            setRsvps(rsvpsData);
+        } catch (err) {
+            setError("Cannot reach server at localhost:3000. Make sure node server.js is running.");
+        }
     }
 
     useEffect(() => {
-        loadData();
-    }, []);
+        if (currentUser) {
+            loadRunsAndRsvps();
+        }
+    }, [currentUser]);
 
-    function toggleSection(section) {
-        setOpenSection(prev => (prev === section ? null : section));
+    async function handleSignup(e) {
+        e.preventDefault();
+        setError("");
+        try {
+            const res = await fetch(`${API}/api/users`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(signupForm),
+            });
+            const data = await res.json();
+            if (!res.ok) {
+                setError(data.error || "Could not create account.");
+                return;
+            }
+            setCurrentUser(data);
+            setRunForm(prev => ({
+                ...prev,
+                location: data.location || "",
+                skillLevel: data.skillLevel || "Intermediate",
+            }));
+        } catch (err) {
+            setError("Request failed: " + (err?.message || "Unknown error"));
+        }
+    }
+
+    async function handleLogin(e) {
+        e.preventDefault();
+        setError("");
+        try {
+            const res = await fetch(`${API}/api/login`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ email: loginEmail }),
+            });
+            const data = await res.json();
+            if (!res.ok) {
+                setError(data.error || "Login failed.");
+                return;
+            }
+            setCurrentUser(data);
+            setRunForm(prev => ({
+                ...prev,
+                location: data.location || "",
+                skillLevel: data.skillLevel || "Intermediate",
+            }));
+        } catch (err) {
+            setError("Request failed: " + (err?.message || "Unknown error"));
+        }
     }
 
     async function handleAddRun(e) {
         e.preventDefault();
-        await fetch("/api/runs", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(runForm),
-        });
-        setRunForm({
-            title: "",
-            courtName: "",
-            gameDate: "",
-            gameTime: "",
-            skillLevel: "Intermediate",
-            maxPlayers: 10,
-        });
-        setOpenSection(null);
-        loadData();
+        setError("");
+        try {
+            const res = await fetch(`${API}/api/runs`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(runForm),
+            });
+            if (!res.ok) {
+                const data = await res.json();
+                setError(data.error || "Could not create run.");
+                return;
+            }
+            setRunForm({
+                title: "",
+                courtName: "",
+                location: currentUser.location || "",
+                gameDate: "",
+                gameTime: "",
+                skillLevel: currentUser.skillLevel || "Intermediate",
+                minAge: "",
+                maxPlayers: 10,
+            });
+            loadRunsAndRsvps();
+        } catch (err) {
+            setError("Cannot connect to backend.");
+        }
     }
 
-    async function handleAddUser(e) {
-        e.preventDefault();
-        await fetch("/api/users", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(userForm),
-        });
-        setUserForm({ name: "", email: "", skillLevel: "Intermediate" });
-        setOpenSection(null);
-        loadData();
+    async function handleDeleteRun(runId) {
+        setError("");
+        await fetch(`${API}/api/runs/${runId}`, { method: "DELETE" });
+        loadRunsAndRsvps();
     }
 
-    async function handleAddRsvp(e) {
-        e.preventDefault();
-        await fetch("/api/rsvps", {
+    async function handleJoinRun(runId) {
+        setError("");
+        const res = await fetch(`${API}/api/rsvps`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(rsvpForm),
+            body: JSON.stringify({
+                userId: currentUser.id,
+                runId,
+                status: "going",
+            }),
         });
-        setRsvpForm({ userId: "", runId: "", status: "going" });
-        setOpenSection(null);
-        loadData();
+        if (!res.ok) {
+            const data = await res.json();
+            setError(data.error || "Could not join run.");
+            return;
+        }
+        loadRunsAndRsvps();
     }
+
+    async function handleLeaveRun(rsvpId) {
+        setError("");
+        await fetch(`${API}/api/rsvps/${rsvpId}`, { method: "DELETE" });
+        loadRunsAndRsvps();
+    }
+
+    function handleLogout() {
+        setCurrentUser(null);
+        setLoginEmail("");
+        setError("");
+    }
+
+    if (!currentUser) {
+        return (
+            <div>
+                <header>
+                    <h1>Open Runs Finder</h1>
+                    <p>Find a pickup basketball game near you.</p>
+                </header>
+
+                <main className="authWrapper">
+                    <div className="authTabs">
+                        <button
+                            type="button"
+                            className={authMode === "signup" ? "" : "secondaryBtn"}
+                            onClick={() => { setAuthMode("signup"); setError(""); }}
+                        >
+                            New Player
+                        </button>
+                        <button
+                            type="button"
+                            className={authMode === "login" ? "" : "secondaryBtn"}
+                            onClick={() => { setAuthMode("login"); setError(""); }}
+                        >
+                            Returning Player
+                        </button>
+                    </div>
+
+                    {error && <div className="errorBox">{error}</div>}
+
+                    {authMode === "signup" ? (
+                        <form onSubmit={handleSignup} className="usersTable0 authForm">
+                            <label>
+                                Name
+                                <input
+                                    value={signupForm.name}
+                                    onChange={e => setSignupForm({ ...signupForm, name: e.target.value })}
+                                    required
+                                />
+                            </label>
+                            <label>
+                                Email
+                                <input
+                                    type="email"
+                                    value={signupForm.email}
+                                    onChange={e => setSignupForm({ ...signupForm, email: e.target.value })}
+                                    required
+                                />
+                            </label>
+                            <label>
+                                Age
+                                <input
+                                    type="number"
+                                    min="10"
+                                    max="99"
+                                    value={signupForm.age}
+                                    onChange={e => setSignupForm({ ...signupForm, age: e.target.value })}
+                                    required
+                                />
+                            </label>
+                            <label>
+                                Skill Level
+                                <select
+                                    value={signupForm.skillLevel}
+                                    onChange={e => setSignupForm({ ...signupForm, skillLevel: e.target.value })}
+                                >
+                                    <option value="Beginner">Beginner</option>
+                                    <option value="Intermediate">Intermediate</option>
+                                    <option value="Advanced">Advanced</option>
+                                </select>
+                            </label>
+                            <label>
+                                Location
+                                <input
+                                    value={signupForm.location}
+                                    onChange={e => setSignupForm({ ...signupForm, location: e.target.value })}
+                                    required
+                                />
+                            </label>
+                            <button type="submit">Find Runs</button>
+                        </form>
+                    ) : (
+                        <form onSubmit={handleLogin} className="usersTable0 authForm">
+                            <label>
+                                Email
+                                <input
+                                    type="email"
+                                    value={loginEmail}
+                                    onChange={e => setLoginEmail(e.target.value)}
+                                    required
+                                />
+                            </label>
+                            <button type="submit">Log In</button>
+                        </form>
+                    )}
+                </main>
+            </div>
+        );
+    }
+
+    const visibleRuns = runs.filter(run => {
+        if (filterMode === "all") return true;
+        const skillMatch = !run.skillLevel || run.skillLevel === currentUser.skillLevel;
+        const locationMatch =
+            !currentUser.location ||
+            !run.location ||
+            run.location.toLowerCase().includes(currentUser.location.trim().toLowerCase()) ||
+            currentUser.location.trim().toLowerCase().includes(run.location.toLowerCase());
+        const ageMatch = !run.minAge || !currentUser.age || Number(currentUser.age) >= Number(run.minAge);
+        return skillMatch && locationMatch && ageMatch;
+    });
 
     return (
         <div>
@@ -99,239 +289,195 @@ function App() {
             </header>
 
             <main>
-                <h2 onClick={() => toggleSection("runs")} style={{ cursor: "pointer" }}>
-                    Available Runs {openSection === "runs" ? "-" : "+"}
-                </h2>
-
-                {openSection === "runs" && (
-                    <form onSubmit={handleAddRun} className="usersTable0" style={{ display: "flex", gap: "10px", flexWrap: "wrap", alignItems: "flex-end" }}>
-                        <label>
-                            Title<br />
-                            <input
-                                value={runForm.title}
-                                onChange={e => setRunForm({ ...runForm, title: e.target.value })}
-                                required
-                            />
-                        </label>
-                        <label>
-                            Court<br />
-                            <input
-                                value={runForm.courtName}
-                                onChange={e => setRunForm({ ...runForm, courtName: e.target.value })}
-                                required
-                            />
-                        </label>
-                        <label>
-                            Date<br />
-                            <input
-                                type="date"
-                                value={runForm.gameDate}
-                                onChange={e => setRunForm({ ...runForm, gameDate: e.target.value })}
-                                required
-                            />
-                        </label>
-                        <label>
-                            Time<br />
-                            <input
-                                value={runForm.gameTime}
-                                onChange={e => setRunForm({ ...runForm, gameTime: e.target.value })}
-                                required
-                            />
-                        </label>
-                        <label>
-                            Skill<br />
-                            <select
-                                value={runForm.skillLevel}
-                                onChange={e => setRunForm({ ...runForm, skillLevel: e.target.value })}
-                            >
-                                <option value="Beginner">Beginner</option>
-                                <option value="Intermediate">Intermediate</option>
-                                <option value="Advanced">Advanced</option>
-                            </select>
-                        </label>
-                        <label>
-                            Max Players<br />
-                            <input
-                                type="number"
-                                min="2"
-                                max="30"
-                                value={runForm.maxPlayers}
-                                onChange={e => setRunForm({ ...runForm, maxPlayers: e.target.value })}
-                                required
-                            />
-                        </label>
-                        <button type="submit">Add Run</button>
-                    </form>
-                )}
-
-                <div className="usersTable0">
-                    <table className="usersTable1">
-                        <thead className="usersTable2">
-                            <tr>
-                                <th className="usersTable3">ID</th>
-                                <th className="usersTable3">Title</th>
-                                <th className="usersTable3">Court</th>
-                                <th className="usersTable3">Date</th>
-                                <th className="usersTable3">Time</th>
-                                <th className="usersTable3">Skill</th>
-                                <th className="usersTable3">Max Players</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {runs.map(run => (
-                                <tr key={run.id} className="usersTable5">
-                                    <td className="usersTable4">{run.id}</td>
-                                    <td className="usersTable4">{run.title}</td>
-                                    <td className="usersTable4">{run.courtName}</td>
-                                    <td className="usersTable4">{run.gameDate}</td>
-                                    <td className="usersTable4">{run.gameTime}</td>
-                                    <td className="usersTable4">
-                                        <span className="userBadge">{run.skillLevel}</span>
-                                    </td>
-                                    <td className="usersTable4">{run.maxPlayers}</td>
-                                </tr>
-                            ))}
-                        </tbody>
-                    </table>
+                <div className="playerBar">
+                    <div className="playerDetails">
+                        <span>{currentUser.name}</span>
+                        <span className="userBadge">{currentUser.skillLevel}</span>
+                        <span>Age {currentUser.age}</span>
+                        <span>{currentUser.location}</span>
+                    </div>
+                    <button type="button" className="secondaryBtn" onClick={handleLogout}>
+                        Log Out
+                    </button>
                 </div>
 
-                <h2 onClick={() => toggleSection("users")} style={{ cursor: "pointer" }}>
-                    Players {openSection === "users" ? "-" : "+"}
-                </h2>
+                {error && <div className="errorBox">{error}</div>}
 
-                {openSection === "users" && (
-                    <form onSubmit={handleAddUser} className="usersTable0" style={{ display: "flex", gap: "10px", flexWrap: "wrap", alignItems: "flex-end" }}>
-                        <label>
-                            Name<br />
-                            <input
-                                value={userForm.name}
-                                onChange={e => setUserForm({ ...userForm, name: e.target.value })}
-                                required
-                            />
-                        </label>
-                        <label>
-                            Email<br />
-                            <input
-                                type="email"
-                                value={userForm.email}
-                                onChange={e => setUserForm({ ...userForm, email: e.target.value })}
-                                required
-                            />
-                        </label>
-                        <label>
-                            Skill Level<br />
-                            <select
-                                value={userForm.skillLevel}
-                                onChange={e => setUserForm({ ...userForm, skillLevel: e.target.value })}
-                            >
-                                <option value="Beginner">Beginner</option>
-                                <option value="Intermediate">Intermediate</option>
-                                <option value="Advanced">Advanced</option>
-                            </select>
-                        </label>
-                        <button type="submit">Add Player</button>
-                    </form>
-                )}
-
-                <div className="usersTable0">
-                    <table className="usersTable1">
-                        <thead className="usersTable2">
-                            <tr>
-                                <th className="usersTable3">ID</th>
-                                <th className="usersTable3">Name</th>
-                                <th className="usersTable3">Email</th>
-                                <th className="usersTable3">Skill Level</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {users.map(user => (
-                                <tr key={user.id} className="usersTable5">
-                                    <td className="usersTable4">{user.id}</td>
-                                    <td className="usersTable4">{user.name}</td>
-                                    <td className="usersTable4">{user.email}</td>
-                                    <td className="usersTable4">
-                                        <span className="userBadge">{user.skillLevel || "Unrated"}</span>
-                                    </td>
-                                </tr>
-                            ))}
-                        </tbody>
-                    </table>
+                <div className="sectionHeader">
+                    <h2>Create a Pickup Run</h2>
                 </div>
 
-                <h2 onClick={() => toggleSection("rsvps")} style={{ cursor: "pointer" }}>
-                    RSVPs {openSection === "rsvps" ? "-" : "+"}
-                </h2>
+                <form onSubmit={handleAddRun} className="usersTable0 formRow">
+                    <label>
+                        Title
+                        <input
+                            value={runForm.title}
+                            onChange={e => setRunForm({ ...runForm, title: e.target.value })}
+                            required
+                        />
+                    </label>
+                    <label>
+                        Court
+                        <input
+                            value={runForm.courtName}
+                            onChange={e => setRunForm({ ...runForm, courtName: e.target.value })}
+                            required
+                        />
+                    </label>
+                    <label>
+                        Location
+                        <input
+                            value={runForm.location}
+                            onChange={e => setRunForm({ ...runForm, location: e.target.value })}
+                            required
+                        />
+                    </label>
+                    <label>
+                        Date
+                        <input
+                            type="date"
+                            value={runForm.gameDate}
+                            onChange={e => setRunForm({ ...runForm, gameDate: e.target.value })}
+                            required
+                        />
+                    </label>
+                    <label>
+                        Time
+                        <input
+                            value={runForm.gameTime}
+                            onChange={e => setRunForm({ ...runForm, gameTime: e.target.value })}
+                            required
+                        />
+                    </label>
+                    <label>
+                        Skill
+                        <select
+                            value={runForm.skillLevel}
+                            onChange={e => setRunForm({ ...runForm, skillLevel: e.target.value })}
+                        >
+                            <option value="Beginner">Beginner</option>
+                            <option value="Intermediate">Intermediate</option>
+                            <option value="Advanced">Advanced</option>
+                        </select>
+                    </label>
+                    <label>
+                        Min Age
+                        <input
+                            type="number"
+                            min="10"
+                            max="99"
+                            value={runForm.minAge}
+                            onChange={e => setRunForm({ ...runForm, minAge: e.target.value })}
+                        />
+                    </label>
+                    <label>
+                        Max Players
+                        <input
+                            type="number"
+                            min="2"
+                            max="30"
+                            value={runForm.maxPlayers}
+                            onChange={e => setRunForm({ ...runForm, maxPlayers: e.target.value })}
+                            required
+                        />
+                    </label>
+                    <button type="submit"><strong>Post Run</strong></button>
+                </form>
 
-                {openSection === "rsvps" && (
-                    <form onSubmit={handleAddRsvp} className="usersTable0" style={{ display: "flex", gap: "10px", flexWrap: "wrap", alignItems: "flex-end" }}>
-                        <label>
-                            Player<br />
-                            <select
-                                value={rsvpForm.userId}
-                                onChange={e => setRsvpForm({ ...rsvpForm, userId: e.target.value })}
-                                required
-                            >
-                                <option value=""></option>
-                                {users.map(user => (
-                                    <option key={user.id} value={user.id}>
-                                        {user.name}
-                                    </option>
-                                ))}
-                            </select>
-                        </label>
-                        <label>
-                            Run<br />
-                            <select
-                                value={rsvpForm.runId}
-                                onChange={e => setRsvpForm({ ...rsvpForm, runId: e.target.value })}
-                                required
-                            >
-                                <option value=""></option>
-                                {runs.map(run => (
-                                    <option key={run.id} value={run.id}>
-                                        {run.title}
-                                    </option>
-                                ))}
-                            </select>
-                        </label>
-                        <label>
-                            Status<br />
-                            <select
-                                value={rsvpForm.status}
-                                onChange={e => setRsvpForm({ ...rsvpForm, status: e.target.value })}
-                            >
-                                <option value="going">going</option>
-                                <option value="maybe">maybe</option>
-                                <option value="out">out</option>
-                            </select>
-                        </label>
-                        <button type="submit">Add RSVP</button>
-                    </form>
-                )}
+                <div className="sectionHeader">
+                    <h2>{filterMode === "matched" ? "Runs Matched For You" : "All Available Runs"}</h2>
+                    <div className="headerActions">
+                        <button
+                            type="button"
+                            className={filterMode === "matched" ? "" : "secondaryBtn"}
+                            onClick={() => setFilterMode("matched")}
+                        >
+                            <strong>Matched For Me</strong>
+                        </button>
+                       <button
+    type="button"
+    className={filterMode === "all" ? "" : "secondaryBtn"}
+    onClick={() => setFilterMode("all")}
+>
+    <strong>All Runs</strong>
+</button>
+                    </div>
+                </div>
 
                 <div className="usersTable0">
-                    <table className="usersTable1">
-                        <thead className="usersTable2">
-                            <tr>
-                                <th className="usersTable3">ID</th>
-                                <th className="usersTable3">Player</th>
-                                <th className="usersTable3">Run</th>
-                                <th className="usersTable3">Status</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {rsvps.map(rsvp => (
-                                <tr key={rsvp.id} className="usersTable5">
-                                    <td className="usersTable4">{rsvp.id}</td>
-                                    <td className="usersTable4">{rsvp.User ? rsvp.User.name : rsvp.userId}</td>
-                                    <td className="usersTable4">{rsvp.Run ? rsvp.Run.title : rsvp.runId}</td>
-                                    <td className="usersTable4">
-                                        <span className="userBadge">{rsvp.status}</span>
-                                    </td>
+                    {visibleRuns.length === 0 ? (
+                        <div className="emptyState">
+                            {filterMode === "matched"
+                                ? "No runs match your profile right now. Use Create a Pickup Run above to post one or switch to All Runs."
+                                : "No runs posted yet. Use Create a Pickup Run above to start one."}
+                        </div>
+                    ) : (
+                        <table className="usersTable1">
+                            <thead className="usersTable2">
+                                <tr>
+                                    <th className="usersTable3">Run</th>
+                                    <th className="usersTable3">Court</th>
+                                    <th className="usersTable3">Location</th>
+                                    <th className="usersTable3">When</th>
+                                    <th className="usersTable3">Skill</th>
+                                    <th className="usersTable3">Spots</th>
+                                    <th className="usersTable3">Players</th>
+                                    <th className="usersTable3">Action</th>
                                 </tr>
-                            ))}
-                        </tbody>
-                    </table>
+                            </thead>
+                            <tbody>
+                                {visibleRuns.map(run => {
+                                    const runRsvps = rsvps.filter(r => r.runId === run.id && r.status === "going");
+                                    const myRsvp = runRsvps.find(r => r.userId === currentUser.id);
+                                    const isFull = runRsvps.length >= run.maxPlayers;
+
+                                    return (
+                                        <tr key={run.id} className="usersTable5">
+                                            <td className="usersTable4"><span>{run.title}</span></td>
+                                            <td className="usersTable4">{run.courtName}</td>
+                                            <td className="usersTable4">{run.location}</td>
+                                            <td className="usersTable4">{run.gameDate} at {run.gameTime}</td>
+                                            <td className="usersTable4">
+                                                <span className="userBadge">{run.skillLevel}</span>
+                                            </td>
+                                            <td className="usersTable4">{runRsvps.length} / {run.maxPlayers}</td>
+                                            <td className="usersTable4">
+                                                {runRsvps.length > 0
+                                                    ? runRsvps.map(r => (r.User ? r.User.name : "")).filter(Boolean).join(", ")
+                                                    : "None yet"}
+                                            </td>
+                                            <td className="usersTable4" style={{ display: "flex", gap: "6px" }}>
+                                                {myRsvp ? (
+                                                    <button
+                                                        type="button"
+                                                        className="secondaryBtn"
+                                                        onClick={() => handleLeaveRun(myRsvp.id)}
+                                                    >
+                                                        Leave
+                                                    </button>
+                                                ) : (
+                                                    <button
+                                                        type="button"
+                                                        disabled={isFull}
+                                                        onClick={() => handleJoinRun(run.id)}
+                                                    >
+                                                        {isFull ? "Full" : "Join"}
+                                                    </button>
+                                                )}
+                                                <button
+                                                    type="button"
+                                                    className="dangerBtn"
+                                                    onClick={() => handleDeleteRun(run.id)}
+                                                >
+                                                    Delete
+                                                </button>
+                                            </td>
+                                        </tr>
+                                    );
+                                })}
+                            </tbody>
+                        </table>
+                    )}
                 </div>
             </main>
         </div>
