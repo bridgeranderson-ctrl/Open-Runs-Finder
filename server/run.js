@@ -20,7 +20,7 @@ export const Run = sequelize.define(
       type: DataTypes.STRING,
       allowNull: false,
     },
-    skillTier: {
+    skillLevel: {
       type: DataTypes.STRING,
       allowNull: false,
     },
