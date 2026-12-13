@@ -100,7 +100,7 @@ function App() {
 
             <main>
                 <h2 onClick={() => toggleSection("runs")} style={{ cursor: "pointer" }}>
-                    Available Runs
+                    Available Runs {openSection === "runs" ? "-" : "+"}
                 </h2>
 
                 {openSection === "runs" && (
@@ -196,7 +196,7 @@ function App() {
                 </div>
 
                 <h2 onClick={() => toggleSection("users")} style={{ cursor: "pointer" }}>
-                    Players
+                    Players {openSection === "users" ? "-" : "+"}
                 </h2>
 
                 {openSection === "users" && (
@@ -259,7 +259,7 @@ function App() {
                 </div>
 
                 <h2 onClick={() => toggleSection("rsvps")} style={{ cursor: "pointer" }}>
-                    RSVPs
+                    RSVPs {openSection === "rsvps" ? "-" : "+"}
                 </h2>
 
                 {openSection === "rsvps" && (
