@@ -387,13 +387,7 @@ function App() {
                 </div>
 
                 <div className="usersTable0">
-                    {visibleRuns.length === 0 ? (
-                        <div className="emptyState">
-                            {filterMode === "matched"
-                                ? "No runs listed. Make one above"
-                                : "No runs posted yet. Create a run above."}
-                        </div>
-                    ) : (
+                    {visibleRuns.length === 0 ? null : (
                         <table className="usersTable1">
                             <thead className="usersTable2">
                                 <tr>
