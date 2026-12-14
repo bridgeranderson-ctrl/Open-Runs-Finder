@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-const API = import.meta.env.DEV ? "http://localhost:3000/api" : "/api";
+const API = import.meta.env.DEV ? "http://localhost:5173/api" : "/api";
 
 export default function LoginForm({ onLogin }) {
   const [username, setUsername] = useState("");

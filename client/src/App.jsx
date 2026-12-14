@@ -121,10 +121,10 @@ function App() {
             setRunForm({
                 title: "",
                 courtName: "",
-                location: currentUser.location || "",
+                location: "",
                 gameDate: "",
                 gameTime: "",
-                skillLevel: currentUser.skillLevel || "Intermediate",
+                skillLevel: "",
                 minAge: "",
                 maxPlayers: 10,
             });
@@ -176,7 +176,7 @@ function App() {
             <div>
                 <header>
                     <h1>Open Runs Finder</h1>
-                    <p>Find a pickup basketball game near you.</p>
+                    <p>Find a pickup basketball game near you</p>
                 </header>
 
                 <main className="authWrapper">
@@ -285,7 +285,7 @@ function App() {
         <div>
             <header>
                 <h1>Open Runs Finder</h1>
-                <p>Find a pickup basketball game near you.</p>
+                <p>Find a pickup basketball game near you</p>
             </header>
 
             <main>
@@ -313,14 +313,6 @@ function App() {
                         <input
                             value={runForm.title}
                             onChange={e => setRunForm({ ...runForm, title: e.target.value })}
-                            required
-                        />
-                    </label>
-                    <label>
-                        Court
-                        <input
-                            value={runForm.courtName}
-                            onChange={e => setRunForm({ ...runForm, courtName: e.target.value })}
                             required
                         />
                     </label>
@@ -385,19 +377,9 @@ function App() {
                 </form>
 
                 <div className="sectionHeader">
-                    <h2>{filterMode === "matched" ? "Runs Matched For You" : "All Available Runs"}</h2>
+                    <h2>{filterMode === "matched" ? "Runs" : "All Available Runs"}</h2>
                     <div className="headerActions">
-                        <button
-                            type="button"
-                            className={filterMode === "matched" ? "" : "secondaryBtn"}
-                            onClick={() => setFilterMode("matched")}
-                        >
-                            <strong>Matched For Me</strong>
-                        </button>
                        <button
-    type="button"
-    className={filterMode === "all" ? "" : "secondaryBtn"}
-    onClick={() => setFilterMode("all")}
 >
     <strong>All Runs</strong>
 </button>
@@ -408,21 +390,19 @@ function App() {
                     {visibleRuns.length === 0 ? (
                         <div className="emptyState">
                             {filterMode === "matched"
-                                ? "No runs match your profile right now. Use Create a Pickup Run above to post one or switch to All Runs."
-                                : "No runs posted yet. Use Create a Pickup Run above to start one."}
+                                ? "No runs listed. Make one above"
+                                : "No runs posted yet. Create a run above."}
                         </div>
                     ) : (
                         <table className="usersTable1">
                             <thead className="usersTable2">
                                 <tr>
                                     <th className="usersTable3">Run</th>
-                                    <th className="usersTable3">Court</th>
                                     <th className="usersTable3">Location</th>
                                     <th className="usersTable3">When</th>
                                     <th className="usersTable3">Skill</th>
                                     <th className="usersTable3">Spots</th>
                                     <th className="usersTable3">Players</th>
-                                    <th className="usersTable3">Action</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -434,7 +414,6 @@ function App() {
                                     return (
                                         <tr key={run.id} className="usersTable5">
                                             <td className="usersTable4"><span>{run.title}</span></td>
-                                            <td className="usersTable4">{run.courtName}</td>
                                             <td className="usersTable4">{run.location}</td>
                                             <td className="usersTable4">{run.gameDate} at {run.gameTime}</td>
                                             <td className="usersTable4">

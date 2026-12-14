@@ -33,12 +33,11 @@ export const Run = sequelize.define(
 export const Rsvp = sequelize.define(
   "Rsvp",
   {
-    status: { type: DataTypes.STRING, allowNull: false }, // "going" or "waitlist"
+    status: { type: DataTypes.STRING, allowNull: false },
   },
   { tableName: "rsvps", timestamps: false }
 );
 
-// Associations
 User.hasMany(Run, { foreignKey: "hostId", as: "hostedRuns" });
 Run.belongsTo(User, { foreignKey: "hostId", as: "host" });
 
